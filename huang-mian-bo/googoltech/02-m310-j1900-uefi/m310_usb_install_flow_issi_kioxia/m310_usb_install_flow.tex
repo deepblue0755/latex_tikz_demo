@@ -1,0 +1,102 @@
+% !TEX program = xelatex
+% M310 USB image installation diagnostic flowchart
+\documentclass[tikz,border=7mm]{standalone}
+\usepackage[UTF8,fontset=fandol]{ctex}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+\IfFontExistsTF{Noto Sans CJK SC}{\setCJKsansfont{Noto Sans CJK SC}}{}
+
+% A shared palette; override with \def\BlackWhite{1} at build time.
+\providecommand{\BlackWhite}{0}
+\ifnum\BlackWhite=1
+  \colorlet{ink}{black}
+  \colorlet{processfill}{white}
+  \colorlet{decisionfill}{black!7}
+  \colorlet{resultfill}{black!3}
+  \colorlet{actionfill}{black!12}
+  \colorlet{actionline}{black}
+  \colorlet{resultline}{black}
+\else
+  \definecolor{ink}{HTML}{334155}
+  \definecolor{processfill}{HTML}{EFF6FF}
+  \definecolor{decisionfill}{HTML}{FFF6DE}
+  \definecolor{resultfill}{HTML}{EAF6EE}
+  \definecolor{actionfill}{HTML}{FCEDE8}
+  \definecolor{actionline}{HTML}{A34330}
+  \definecolor{resultline}{HTML}{38764D}
+\fi
+
+\begin{document}
+\begin{tikzpicture}[
+  font=\sffamily\small,
+  node distance=9mm,
+  base/.style={draw=ink, line width=.65pt, align=center, inner sep=5pt,
+    minimum height=10mm, text=black},
+  process/.style={base, rectangle, rounded corners=2pt, fill=processfill,
+    text width=39mm},
+  decision/.style={base, diamond, aspect=2.35, inner sep=1.5pt,
+    fill=decisionfill, text width=34mm},
+  result/.style={base, rectangle, rounded corners=2pt, draw=resultline,
+    fill=resultfill, text width=36mm},
+  action/.style={base, rectangle, rounded corners=2pt, draw=actionline,
+    fill=actionfill, text width=48mm},
+  terminal/.style={base, rectangle, rounded corners=5pt, fill=processfill,
+    text width=44mm, font=\sffamily\bfseries\small},
+  arrow/.style={-{Stealth[length=2.4mm,width=1.7mm]}, draw=ink,
+    line width=.7pt, rounded corners=1.5pt},
+  edge label/.style={font=\sffamily\footnotesize, fill=white,
+    inner sep=1.5pt, text=black},
+  note/.style={font=\sffamily\footnotesize, align=left, text=ink,
+    text width=98mm, inner sep=0pt}
+]
+  % All positions are relative to named nodes; no absolute coordinates.
+  \node[font=\sffamily\bfseries\Large, text=ink] (title)
+    {M310 U盘镜像烧录与存储物料识别流程};
+  \node[terminal, below=7mm of title] (start) {客户使用U盘烧录镜像};
+  \node[decision, below=of start] (version) {镜像版本是否低于\\20260304？};
+
+  % Old image branch (left); updated image branch (right).
+  \coordinate[below=13mm of version.south] (branchlevel);
+  \node[decision, anchor=north] (old) at ([xshift=-51mm]branchlevel)
+    {镜像烧录\\是否成功？};
+  \node[process, anchor=north] (new) at ([xshift=51mm]branchlevel)
+    {铠侠与 ISSI 硬件\\均可正常安装};
+
+  % Old image: successful installation / failed installation.
+  \node[result, left=11mm of old] (oldissi) {硬件为 ISSI 版本};
+  \node[process, below=of old] (oldlog) {烧录失败\\查看U盘日志};
+  \node[decision, below=of oldlog] (partition) {是否停在\\分区阶段？};
+  \node[process, left=11mm of partition] (other) {其他原因\\进一步排查};
+  \node[result, below=of partition] (oldkioxia) {硬件为铠侠\\（已知兼容性问题）};
+  \node[action, below=of oldkioxia] (replace) {更换烧录U盘镜像组件\\\texttt{mydata.tgz}\\（取自 20260304 更新镜像）};
+
+  % New image: optional identification by exact capacity in bytes.
+  \node[decision, below=of new] (identify) {是否需要关注\\硬件区别？};
+  \node[terminal, right=11mm of identify] (done) {无需区分硬件\\安装流程结束};
+  \node[process, below=of identify] (newlog) {查看U盘烧录日志（log）};
+  \node[decision, below=of newlog] (capacity) {日志显示容量是否为\\15552479232 字节？};
+  \node[result, below=of capacity] (newkioxia) {铠侠\\15552479232 字节};
+  \node[result, right=11mm of capacity] (newissi) {ISSI\\15675162624 字节};
+  \node[note, below=8mm of newkioxia.south, anchor=north west,
+    xshift=-22mm] (note) {注：仅当另一容量为 15675162624 字节时判为 ISSI；其他容量值需进一步核实。旧镜像分区失败也可能有其他原因。};
+
+  % Orthogonal connections only: --, |- and -|.
+  \draw[arrow] (start) -- (version);
+  \draw[arrow] (version.west) -| node[pos=.24,edge label,above]{是：旧镜像} (old.north);
+  \draw[arrow] (version.east) -| node[pos=.24,edge label,above]{否：更新镜像} (new.north);
+
+  \draw[arrow] (old.west) -- node[edge label,above]{是} (oldissi.east);
+  \draw[arrow] (old.south) -- node[edge label,right]{否} (oldlog.north);
+  \draw[arrow] (oldlog) -- (partition);
+  \draw[arrow] (partition.west) -- node[edge label,above]{否} (other.east);
+  \draw[arrow] (partition.south) -- node[edge label,right]{是} (oldkioxia.north);
+  \draw[arrow] (oldkioxia) -- (replace);
+
+  \draw[arrow] (new) -- (identify);
+  \draw[arrow] (identify.east) -- node[edge label,above]{否} (done.west);
+  \draw[arrow] (identify.south) -- node[edge label,right]{是} (newlog.north);
+  \draw[arrow] (newlog) -- (capacity);
+  \draw[arrow] (capacity.south) -- node[edge label,right]{是} (newkioxia.north);
+  \draw[arrow] (capacity.east) -- node[edge label,above]{否*} (newissi.west);
+\end{tikzpicture}
+\end{document}
