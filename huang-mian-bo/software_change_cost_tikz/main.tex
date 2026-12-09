@@ -1,0 +1,96 @@
+% !TEX program = xelatex
+% Figure: Software Change Cost Composition by Industry
+% Revision: 1.0 (2026-12-09)
+% All positions are derived from named anchors and relative placement.
+\documentclass[border=10pt]{standalone}
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\usepackage{tikz}
+\usetikzlibrary{positioning,calc}
+\setmainfont{DejaVu Sans}
+\setCJKmainfont{Noto Sans CJK SC}
+\definecolor{Development}{HTML}{4477AA}
+\definecolor{Verification}{HTML}{57A29A}
+\definecolor{Validation}{HTML}{E2AD51}
+\definecolor{Compliance}{HTML}{9575B8}
+\definecolor{DeploymentRisk}{HTML}{A2A7AF}
+\definecolor{Ink}{HTML}{202B39}
+\definecolor{Muted}{HTML}{526174}
+
+% 1 percentage point = 1.45 mm; every bar totals 100 points.
+\newlength{\PercentUnit}
+\setlength{\PercentUnit}{1.45mm}
+\newlength{\BarHeight}
+\setlength{\BarHeight}{9mm}
+
+\tikzset{
+    heading/.style={anchor=north west,inner sep=0pt,text=Ink,font=\bfseries\LARGE},
+    subtitle/.style={anchor=north west,inner sep=0pt,text=Muted,font=\small},
+    industry/.style={anchor=north west,inner sep=0pt,text=Ink,font=\bfseries\normalsize},
+    segment/.style={rectangle,minimum height=\BarHeight,inner sep=0pt,outer sep=0pt,
+        font=\bfseries\small,text=Ink},
+    legend swatch/.style={rectangle,minimum size=3.5mm,inner sep=0pt,outer sep=0pt},
+    legend label/.style={inner sep=0pt,outer sep=0pt,font=\small,text=Ink},
+    note/.style={anchor=north west,inner sep=0pt,font=\footnotesize,text=Muted,
+        align=left,text width=145mm}
+}
+
+% Usage: \CostBar{row id}{previous anchor}{industry label}{five percentages}
+% Each segment begins at the previous segment's east edge.
+\newcommand{\CostBar}[4]{%
+    \node[industry,below=5mm of #2.south west,anchor=north west]
+        (#1-label) {#3};
+    \foreach \value [count=\i] in {#4}{%
+        \pgfmathsetlengthmacro{\SegmentWidth}{\value*\PercentUnit}%
+        \ifcase\i\relax
+        \or\def\SegmentColor{Development}\def\TextColor{white}%
+        \or\def\SegmentColor{Verification}\def\TextColor{Ink}%
+        \or\def\SegmentColor{Validation}\def\TextColor{Ink}%
+        \or\def\SegmentColor{Compliance}\def\TextColor{Ink}%
+        \or\def\SegmentColor{DeploymentRisk}\def\TextColor{Ink}%
+        \fi
+        \ifnum\i=1\relax
+            \node[segment,fill=\SegmentColor,text=\TextColor,
+                minimum width=\SegmentWidth,below=2mm of #1-label.south west,
+                anchor=north west] (#1-s\i) {\value\%};
+        \else
+            \pgfmathtruncatemacro{\PreviousIndex}{\i-1}%
+            \node[segment,fill=\SegmentColor,text=\TextColor,
+                minimum width=\SegmentWidth,right=0pt of #1-s\PreviousIndex]
+                (#1-s\i) {\value\%};
+        \fi
+    }%
+}
+
+\newcommand{\LegendNext}[4]{%
+    \node[legend swatch,fill=#3,right=5mm of #2] (#1-swatch) {};
+    \node[legend label,right=1.4mm of #1-swatch] (#1-text) {#4};
+}
+
+\begin{document}
+\begin{tikzpicture}
+    \node[heading] (title) {不同行业的软件变更成本构成};
+    \node[subtitle,below=2mm of title.south west,anchor=north west]
+        (subtitle) {Software Change Cost Composition by Industry};
+
+    % Source: conceptual percentages in the preceding discussion.
+    % Category order: Development, Verification, Validation, Compliance,
+    %                 Deployment and Risk.
+    \CostBar{internet}{subtitle}{互联网应用}{55,20,10,5,10}
+    \CostBar{finance}{internet-s1}{金融核心系统}{25,25,15,25,10}
+    \CostBar{industrial}{finance-s1}{工业控制系统}{20,25,30,10,15}
+    \CostBar{medical}{industrial-s1}{高风险医疗设备}{10,25,25,30,10}
+
+    \node[legend swatch,fill=Development,below=6mm of medical-s1.south west,
+        anchor=north west] (dev-swatch) {};
+    \node[legend label,right=1.4mm of dev-swatch] (dev-text) {代码开发};
+    \LegendNext{ver}{dev-text}{Verification}{技术验证}
+    \LegendNext{val}{ver-text}{Validation}{系统确认}
+    \LegendNext{cmp}{val-text}{Compliance}{合规证据}
+    \LegendNext{risk}{cmp-text}{DeploymentRisk}{部署与风险}
+
+    \node[note,below=4mm of dev-swatch.south west,anchor=north west]
+        (note) {注：各行业总变更成本归一化为 100\%。比例仅为概念性示意，非行业实测统计数据；\\
+        不表示各行业绝对成本大小，也不用于预算或合规评估。};
+\end{tikzpicture}
+\end{document}
