@@ -1,0 +1,105 @@
+% !TEX program = xelatex
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\setmainfont{Liberation Sans}
+\setCJKmainfont{Noto Sans CJK SC}
+\usepackage{xcolor}
+\usetikzlibrary{positioning,fit,arrows.meta,calc,backgrounds}
+
+\definecolor{cTop}{HTML}{E76F51}
+\definecolor{cL2}{HTML}{F4A261}
+\definecolor{cL3}{HTML}{E9C46A}
+\definecolor{cL4}{HTML}{2A9D8F}
+\definecolor{cBase}{HTML}{457B9D}
+\definecolor{cText}{HTML}{1F2937}
+\definecolor{cNote}{HTML}{6B7280}
+\definecolor{cBorder}{HTML}{374151}
+\definecolor{cBg}{HTML}{F8FAFC}
+
+\newcommand{\LayerBox}[5]{%
+  \node[
+    rounded corners=3pt,
+    draw=cBorder,
+    line width=0.8pt,
+    fill=#1,
+    minimum width=#2,
+    minimum height=1.55cm,
+    align=center,
+    inner xsep=6pt,
+    inner ysep=4pt
+  ] (#3) at #4 {#5};
+}
+
+\begin{document}
+\begin{tikzpicture}[
+    font=\small,
+    >=Latex,
+    every node/.style={text=cText}
+]
+
+\node[font=\bfseries\Large] (title) {工程师的长期知识资产分层模型};
+\node[below=2mm of title, text=cNote, font=\small, align=center] (subtitle)
+{越往底层，知识的\textbf{通用性}越强、\textbf{可迁移性}越高、\textbf{生命周期}越长；\\
+越往上层，知识越贴近具体产品、项目、客户与现场。};
+
+\coordinate[below=14mm of subtitle] (stackTop);
+
+\LayerBox{cTop!35}{6.0cm}{l1}{(stackTop)}{\textbf{第 1 层：产品 / 项目 / 现场上下文}\\
+具体型号、版本发布、客户问题、现场流程、历史缺陷、临时约束};
+
+\LayerBox{cL2!35}{8.0cm}{l2}{($(l1.south)+(0,-0.28)$)}{\textbf{第 2 层：行业领域知识}\\
+工控工艺、医疗业务流程、设备使用场景、法规边界、用户需求语言};
+
+\LayerBox{cL3!38}{10.0cm}{l3}{($(l2.south)+(0,-0.28)$)}{\textbf{第 3 层：系统架构与工程方法论}\\
+需求分解、模块化设计、接口契约、配置管理、变更影响分析、V\&V、故障闭环};
+
+\LayerBox{cL4!34}{12.0cm}{l4}{($(l3.south)+(0,-0.28)$)}{\textbf{第 4 层：通用平台与底层技术}\\
+C/C++、Linux、BSP、驱动、实时系统、网络通信、并发、调试、构建工具链};
+
+\LayerBox{cBase!33}{14.0cm}{l5}{($(l4.south)+(0,-0.28)$)}{\textbf{第 5 层：基础科学与抽象思维能力}\\
+数学、物理、控制理论、计算机基础、系统思维、抽象建模、问题分解与因果分析};
+
+\node[
+  draw=cBorder,
+  rounded corners=6pt,
+  dashed,
+  line width=0.9pt,
+  inner sep=10pt,
+  fit=(l1) (l2) (l3) (l4) (l5)
+] (frame) {};
+
+\node[left=17mm of l1.west, text width=2.6cm, align=center, font=\bfseries\small] (leftTop) {贴近业务 /\\现场性强};
+\node[below=28mm of leftTop, text width=2.6cm, align=center, font=\bfseries\small] (leftBottom) {通用性强 /\\可迁移性高};
+\draw[->, line width=1.1pt, color=cBorder] ($(leftTop.south)+(0,-1mm)$) -- node[midway, left=1mm, font=\small, align=center]{向下增强} ($(leftBottom.north)+(0,1mm)$);
+
+\node[right=18mm of l1.east, text width=2.7cm, align=center, font=\bfseries\small] (r1) {变化快 /\\依赖具体组织};
+\node[below=29mm of r1, text width=2.7cm, align=center, font=\bfseries\small] (r2) {生命周期长 /\\可跨行业复用};
+\draw[->, line width=1.1pt, color=cBorder] ($(r1.south)+(0,-1mm)$) -- node[midway, right=1mm, font=\small, align=center]{向下增强} ($(r2.north)+(0,1mm)$);
+
+\node[
+  below=10mm of l5.south,
+  draw=cBorder,
+  rounded corners=4pt,
+  fill=cBg,
+  text width=14.5cm,
+  align=left,
+  inner xsep=8pt,
+  inner ysep=6pt,
+  font=\small
+] (note) {\textbf{工程含义：} 产品会退市，项目会结束，平台会迭代；但底层方法论与基础能力往往能贯穿整个职业生涯。\\
+\textbf{职业策略：} 长期应优先积累第 3–5 层能力；第 1–2 层能力则决定你在某一行业或某一产品阶段的即战力。};
+
+\node[
+  above right=2mm and -4mm of frame.north east,
+  draw=cBorder,
+  rounded corners=3pt,
+  fill=white,
+  inner xsep=5pt,
+  inner ysep=4pt,
+  font=\scriptsize,
+  align=left
+] {\textbf{解释方式：}\\顶层 = 更具体\\底层 = 更长期};
+
+\end{tikzpicture}
+\end{document}
