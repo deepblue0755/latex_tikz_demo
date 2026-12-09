@@ -1,0 +1,58 @@
+% Shared node layout and connections (REV003).
+\definecolor{cTop}{HTML}{E76F51}
+\definecolor{cLTwo}{HTML}{F4A261}
+\definecolor{cLThree}{HTML}{E9C46A}
+\definecolor{cLFour}{HTML}{2A9D8F}
+\definecolor{cBase}{HTML}{457B9D}
+\definecolor{cText}{HTML}{1F2937}
+\definecolor{cNote}{HTML}{526071}
+\definecolor{cBg}{HTML}{F8FAFC}
+% Actual edge-to-edge spacing, shared by both languages.
+\newcommand{\LayerGap}{6mm}
+\newcommand{\SideGap}{8mm}
+\tikzset{
+  layer/.style={draw=cNote,rounded corners=3pt,line width=.8pt,
+    minimum height=25mm,align=flush center,inner xsep=5mm,inner ysep=3mm,
+    outer sep=0pt,font=\small},
+  side label/.style={align=flush center,text width=34mm,inner sep=1mm,
+    font=\small\bfseries,text=cNote,minimum height=18mm},
+  trend/.style={-{Latex[length=3mm]},draw=cNote,line width=1pt,
+    shorten <=2mm,shorten >=2mm}
+}
+\newcommand{\DrawKnowledgeModel}{%
+\begin{tikzpicture}[every node/.style={text=cText}]
+  \node[font=\Large\bfseries,align=flush center,text width=23cm,
+    minimum height=12mm] (title) {\ModelTitle};
+  \node[below=3mm of title,align=flush center,text width=23cm,
+    minimum height=15mm,text=cNote,font=\small] (subtitle) {\ModelSubtitle};
+  % Position each node relative to the preceding node's boundary.
+  \node[layer,fill=cTop!32,text width=85mm,below=10mm of subtitle]
+    (lone) {\LayerOneText};
+  \node[layer,fill=cLTwo!34,text width=105mm,below=\LayerGap of lone]
+    (ltwo) {\LayerTwoText};
+  \node[layer,fill=cLThree!38,text width=125mm,below=\LayerGap of ltwo]
+    (lthree) {\LayerThreeText};
+  \node[layer,fill=cLFour!30,text width=145mm,below=\LayerGap of lthree]
+    (lfour) {\LayerFourText};
+  \node[layer,fill=cBase!30,text width=165mm,below=\LayerGap of lfour]
+    (lfive) {\LayerFiveText};
+  % Reserve side columns outside the widest layer using fit and anchors.
+  \node[fit=(lone)(ltwo)(lthree)(lfour)(lfive),inner sep=0pt,
+    outer sep=0pt] (stack) {};
+  \coordinate[left=\SideGap of stack.west] (leftEdge);
+  \coordinate[right=\SideGap of stack.east] (rightEdge);
+  \node[side label,anchor=east] (leftTop) at
+    (leftEdge |- lone.center) {\LeftTopText};
+  \node[side label,anchor=east] (leftBottom) at
+    (leftEdge |- lfive.center) {\LeftBottomText};
+  \node[side label,anchor=west] (rightTop) at
+    (rightEdge |- lone.center) {\RightTopText};
+  \node[side label,anchor=west] (rightBottom) at
+    (rightEdge |- lfive.center) {\RightBottomText};
+  \draw[trend] (leftTop.south) -- (leftBottom.north);
+  \draw[trend] (rightTop.south) -- (rightBottom.north);
+  \node[below=9mm of lfive,draw=cNote,rounded corners=3pt,
+    fill=cBg,align=left,text width=23cm,minimum height=24mm,
+    inner xsep=4mm,inner ysep=3mm,font=\small] (note) {\NoteText};
+\end{tikzpicture}%
+}
