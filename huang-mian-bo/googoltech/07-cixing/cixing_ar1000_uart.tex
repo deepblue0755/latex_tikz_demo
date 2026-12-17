@@ -1,0 +1,138 @@
+% !TEX program = xelatex
+% REV 002 | xelatex -interaction=nonstopmode -halt-on-error cixing_ar1000_uart.tex
+% pdftoppm -png -singlefile -r 300 cixing_ar1000_uart.pdf cixing_ar1000_uart
+\documentclass[tikz,border=6mm]{standalone}
+\usetikzlibrary{positioning,calc,arrows.meta,fit,backgrounds}
+\usepackage{fontspec}
+\setmainfont{Noto Sans CJK SC}
+
+\newif\ifblackandwhite
+\blackandwhitefalse % Change to \blackandwhitetrue for black and white.
+
+\definecolor{textColor}{HTML}{172E45}
+\definecolor{oldPlatformColor}{HTML}{2B5689}
+\definecolor{newPlatformColor}{HTML}{007364}
+\definecolor{borderColor}{HTML}{B9C9D7}
+\definecolor{panelBackgroundColor}{HTML}{F5F8FB}
+
+\ifblackandwhite
+    \colorlet{textColor}{black}
+    \colorlet{oldPlatformColor}{black}
+    \colorlet{newPlatformColor}{black}
+    \colorlet{borderColor}{black}
+    \colorlet{panelBackgroundColor}{white}
+\fi
+
+\begin{document}
+\begin{tikzpicture}[
+    text=textColor,
+    align=center,
+    platformHeadingStyle/.style={
+        font=\large\bfseries,
+        minimum width=82mm,
+        minimum height=11mm
+    },
+    hardwareComponentStyle/.style={
+        draw=borderColor,
+        fill=white,
+        line width=.7pt,
+        rounded corners=2mm,
+        minimum width=65mm,
+        minimum height=14mm,
+        font=\large\bfseries
+    },
+    uartDataFlowStyle/.style={
+        line width=1.2pt,
+        -{Stealth[length=3mm,width=2.6mm]}
+    },
+    baudRateLabelStyle/.style={
+        right=2.5mm,
+        font=\bfseries\large,
+        inner sep=0pt
+    },
+    platformPanelStyle/.style={
+        draw=borderColor,
+        fill=panelBackgroundColor,
+        rounded corners=3mm,
+        inner xsep=1mm,
+        inner ysep=3mm
+    }
+]
+
+% Platform headings
+\node[platformHeadingStyle,text=oldPlatformColor] (old_platform_heading)
+    {上一代平台 · FPGA 转发};
+\node[platformHeadingStyle,text=newPlatformColor,right=9mm of old_platform_heading]
+    (new_platform_heading)
+    {新一代平台 · UART 直连};
+
+% Diagram title
+\node[
+    above=8mm of $(old_platform_heading.north)!.5!(new_platform_heading.north)$,
+    font=\LARGE\bfseries
+] (diagram_title)
+    {慈星 AR1000 触摸屏串口连接对比};
+
+% Previous-generation platform components
+\node[hardwareComponentStyle,below=2mm of old_platform_heading]
+    (touchscreen_controller_old_platform)
+    {AR1000 触摸屏控制器};
+
+\node[
+    hardwareComponentStyle,
+    below=54mm of touchscreen_controller_old_platform,
+    minimum height=21mm,
+    draw=oldPlatformColor
+] (cpu_old_platform)
+    {CPU\quad /dev/ttyS1\\[2pt]
+     \textcolor{oldPlatformColor}{inputactivate\quad B19200}};
+
+% New-generation platform components
+\node[hardwareComponentStyle,below=2mm of new_platform_heading]
+    (touchscreen_controller_new_platform)
+    {AR1000 触摸屏控制器};
+
+\node[
+    hardwareComponentStyle,
+    below=54mm of touchscreen_controller_new_platform,
+    minimum height=21mm,
+    draw=newPlatformColor
+] (cpu_new_platform)
+    {CPU\quad /dev/ttyS2\\[2pt]
+     \textcolor{newPlatformColor}{inputactivate\quad B9600}};
+
+% Platform background panels
+\begin{scope}[on background layer]
+    \node[platformPanelStyle,fit=(old_platform_heading)(cpu_old_platform)]
+        (old_platform_panel) {};
+    \node[platformPanelStyle,fit=(new_platform_heading)(cpu_new_platform)]
+        (new_platform_panel) {};
+\end{scope}
+
+% FPGA baud-rate conversion on the previous-generation platform
+\node[
+    hardwareComponentStyle,
+    draw=oldPlatformColor,
+    minimum height=17mm
+] (fpga_baud_rate_converter)
+    at ($(touchscreen_controller_old_platform.south)!.5!(cpu_old_platform.north)$)
+    {FPGA 波特率转换\\[1pt]\normalsize 9600 → 19200 baud};
+
+% UART connections and baud rates
+\draw[uartDataFlowStyle,oldPlatformColor]
+    (touchscreen_controller_old_platform.south)
+    -- node[baudRateLabelStyle,text=oldPlatformColor]{9600 baud}
+    (fpga_baud_rate_converter.north);
+
+\draw[uartDataFlowStyle,oldPlatformColor]
+    (fpga_baud_rate_converter.south)
+    -- node[baudRateLabelStyle,text=oldPlatformColor]{19200 baud}
+    (cpu_old_platform.north);
+
+\draw[uartDataFlowStyle,newPlatformColor]
+    (touchscreen_controller_new_platform.south)
+    -- node[baudRateLabelStyle,text=newPlatformColor]{9600 baud}
+    (cpu_new_platform.north);
+
+\end{tikzpicture}
+\end{document}
