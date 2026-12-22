@@ -1,6 +1,6 @@
 % !TeX program = xelatex
-% Document: N150 SG DMA lifecycle, Patch 04 before/after
-% Revision: REV001 — 2026-12-22 — initial two-page comparison
+% Document: N150 SG DMA lifecycle, Patch 04a before/after and multichannel completion
+% Revision: REV002 — 2026-12-22 — Patch 04a multi-channel completion
 \documentclass[11pt,a4paper,landscape]{article}
 \usepackage[margin=10mm,top=9mm,bottom=9mm]{geometry}
 \usepackage{fontspec}
@@ -17,7 +17,7 @@
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0pt}
 \providecommand{\ColorMode}{color}
-\newcommand{\DocumentRevision}{REV001}
+\newcommand{\DocumentRevision}{REV002}
 
 % Use one switch for all colors. In BW, all diagram fills are white
 % and all text and strokes are black (no gray fill).
@@ -60,8 +60,8 @@
   \vspace{2mm}
   {\small\color{Ink}\textbf{#1} #2\par}
   \vspace{1mm}
-  {\footnotesize\color{Ink} N150 / SG DMA / 单通道 FPGA\hfill
-      \DocumentRevision\quad 2026-12-22\quad \thepage/2\par}
+  {\footnotesize\color{Ink} N150 / SG DMA / FPGA\hfill
+      \DocumentRevision\quad 2026-12-22\quad \thepage/3\par}
 }
 \tikzset{
   every node/.style={font=\small,color=Ink,align=center},
@@ -87,4 +87,6 @@
 \input{figures/before.tex}
 \newpage
 \input{figures/after.tex}
+\newpage
+\input{figures/multichannel.tex}
 \end{document}

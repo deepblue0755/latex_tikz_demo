@@ -2,8 +2,8 @@
 XELATEX ?= xelatex
 COLOR_MODE ?= color
 BUILD_DIR := build
-TARGET := $(BUILD_DIR)/sg_dma_patch04_$(COLOR_MODE).pdf
-SOURCES := main.tex figures/before.tex figures/after.tex
+TARGET := $(BUILD_DIR)/sg_dma_patch04a_REV002_$(COLOR_MODE).pdf
+SOURCES := main.tex figures/before.tex figures/after.tex figures/multichannel.tex
 
 ifneq ($(filter $(COLOR_MODE),color bw),$(COLOR_MODE))
 $(error COLOR_MODE must be color or bw)
@@ -15,7 +15,7 @@ all: $(TARGET)
 $(TARGET): $(SOURCES) Makefile
 	mkdir -p $(BUILD_DIR)
 	$(XELATEX) -interaction=nonstopmode -halt-on-error \
-		-output-directory=$(BUILD_DIR) -jobname=sg_dma_patch04_$(COLOR_MODE) \
+		-output-directory=$(BUILD_DIR) -jobname=sg_dma_patch04a_REV002_$(COLOR_MODE) \
 		'\def\ColorMode{$(COLOR_MODE)}\input{main.tex}'
 
 both:

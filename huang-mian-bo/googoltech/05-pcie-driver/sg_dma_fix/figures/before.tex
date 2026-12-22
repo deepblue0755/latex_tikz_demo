@@ -1,4 +1,4 @@
-\pageheading{Patch 04 之前｜SG DMA 资源释放流程}{基线：Patch 03（已修正 unmap entry count，但尚未修正生命周期）}{正常与异常路径}
+\pageheading{Patch 04 之前｜旧机制：SG DMA 资源释放流程}{基线：Patch 03（已修正 unmap entry count，尚未引入 Patch 04 的延迟清理）}{单通道 FPGA：问题基线}
 \begin{center}
 \begin{tikzpicture}[node distance=5.5mm and 12mm]
   \node[common] (submit) {\textbf{ioctl：\code{altera_dma_read()} / \code{altera_dma_write()}}\\

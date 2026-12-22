@@ -1,0 +1,64 @@
+\pageheading{Patch 04 → 04a｜多通道 IRQ 分发与资源所有权}{Patch 04：单通道状态；Patch 04a：每个设备拥有独立的通道状态数组}{七通道示例（逻辑推演）}
+\begin{center}
+\begin{tikzpicture}[node distance=4mm and 6mm,
+    channel/.style={box,text width=27mm,inner xsep=1mm,inner ysep=1.3mm,minimum height=12mm},
+    selected/.style={channel,draw=Success,fill=SuccessFill,line width=1.05pt},
+    panel/.style={box,text width=115mm,inner ysep=1.5mm}]
+  \node[common,minimum height=10mm] (device) {\textbf{\code{pcie_device_data}：设备级共享管理}\\
+    \code{dma_state_lock} 串行化状态转换、最终启动和 A1 读取 / A0 应答；
+    \code{dma_stopping} / \code{dma_failed} 管理整卡};
+  \node[box,fill=SubmitFill,draw=Accent,text width=245mm,below=of device] (decode) {
+    \textbf{\code{dma_irq()}：A1 完成状态 $\to$ 通道位图}\\
+    无 bit 8 错误且 bit 0 为 1 时：
+    单通道 \code{completed = 1}；七通道 \code{completed = ((value >> 16) | (value >> 24)) & 0x7f}\\
+    举例：\code{A1 = 0x40020001} $\Rightarrow$ \code{completed = 0x42}（bit 1、6）；
+    仅选中且 ACTIVE 的通道进入 CLEANUP};
+  \draw[flow] (device) -- (decode);
+
+  % Seven identical channel slots. No absolute diagram coordinates.
+  \node[channel,below=12mm of decode] (ch3) {\textbf{ch3}\\无完成位};
+  \node[channel,left=of ch3] (ch2) {\textbf{ch2}\\无完成位};
+  \node[selected,left=of ch2] (ch1) {\textbf{ch1 / bit 1}\\ACTIVE $\to$\\CLEANUP};
+  \node[channel,left=of ch1] (ch0) {\textbf{ch0}\\无完成位};
+  \node[channel,right=of ch3] (ch4) {\textbf{ch4}\\无完成位};
+  \node[channel,right=of ch4] (ch5) {\textbf{ch5}\\无完成位};
+  \node[selected,right=of ch5] (ch6) {\textbf{ch6 / bit 6}\\ACTIVE $\to$\\CLEANUP};
+  \coordinate (dispatch) at ($(decode.south)!0.5!(ch3.north)$);
+  \draw[branch] (decode.south) -- (dispatch);
+  \draw[flow,draw=Success] (dispatch) -| (ch1.north);
+  \draw[flow,draw=Success] (dispatch) -| (ch6.north);
+
+
+  \node[note,text width=68mm,below=6mm of ch3] (others) {
+    未命中通道不改变状态，不释放映射\\
+    重复或无 ACTIVE 匹配的 IRQ 不清理};
+  \node[success,text width=68mm,left=6mm of others] (work1) {
+    \textbf{ch1 的 \code{cleanup_work}}\\
+    \code{free_sg_buf(..., 1, sgmap[1])}\\
+    清 \code{sgmap[1]}；仅置 \code{ev_dma[1]=1}};
+  \node[success,text width=68mm,right=6mm of others] (work6) {
+    \textbf{ch6 的 \code{cleanup_work}}\\
+    \code{free_sg_buf(..., 6, sgmap[6])}\\
+    清 \code{sgmap[6]}；仅置 \code{ev_dma[6]=1}};
+  \draw[flow,draw=Success] (ch1.south) -- (ch1.south|-work1.north);
+  \draw[flow,draw=Success] (ch6.south) -- (ch6.south|-work6.north);
+
+  \coordinate (panels) at ($(others.south)+(0,-12mm)$);
+  \node[panel,fill=SubmitFill,draw=Accent,anchor=north east] (perchannel) at ($(panels)+(-4mm,0)$) {
+    \textbf{每通道状态机：\code{dma_completion[ch]}}\\
+    IDLE $\to$ PREPARING $\to$ ACTIVE $\to$ CLEANUP\\
+    Worker 完成：Non-block $\to$ IDLE；Block $\to$ DONE\\
+    阻塞线程消费 DONE 后 $\to$ IDLE；启动前失败 $\to$ IDLE\\
+    \code{submit_mutex} / \code{cleanup_work} / \code{blocking_owner}\\
+    \code{sgmap[ch]}、\code{ev_dma[ch]}、\code{dma_waitq[ch]} 分通道\\
+\code{gt_dma_completion_snapshot()} 锁内快照全部事件};
+  \node[panel,draw=Danger,fill=DangerFill,anchor=north west] (error) at ($(panels)+(4mm,0)$) {
+    \textbf{整卡异常：A1 bit 8 优先于完成位}\\
+    \code{gt_dma_fail_card()}：\code{dma_failed = true}\\
+    所有 ACTIVE $\to$ FAILED，唤醒相应等待线程；\\
+    不释放未确认完成的映射；已确认 CLEANUP 可继续。\\
+    拒绝后续提交；事件快照返回 \code{-EIO}。\\
+    Timer bit 1 独立处理，不能触发 SG 清理。};
+\end{tikzpicture}
+\end{center}
+\pagefoot{范围与限制：}{其他平台（含 J1900）保持旧机制；N150 仅支持已识别的单通道 / 七通道拓扑。SG 通道可并发，Direct DMA 仍整卡互斥且不使用 SG 映射。示例 A1 是构造值，不是实测日志；多通道硬件完成语义及长期稳定性仍待验证。}
