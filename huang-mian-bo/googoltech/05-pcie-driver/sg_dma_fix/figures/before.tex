@@ -1,0 +1,72 @@
+\pageheading{Patch 04 之前｜SG DMA 资源释放流程}{基线：Patch 03（已修正 unmap entry count，但尚未修正生命周期）}{正常与异常路径}
+\begin{center}
+\begin{tikzpicture}[node distance=5.5mm and 12mm]
+  \node[common] (submit) {\textbf{ioctl：\code{altera_dma_read()} / \code{altera_dma_write()}}\\
+    占用 SG 通道（\code{test_and_set_bit}），清零 \code{ev_dma[channel]}；
+    \code{fill_sg_buf()}（pin / map / descriptor），启动 FPGA DMA};
+  
+  % Three aligned execution contexts; everything is positioned relative
+  % to the shared submission node and the nodes in its own column.
+  \node[lane,below=7mm of submit] (irqhead) {FPGA / IRQ 上下文};
+  \node[lane,left=of irqhead] (nbhead) {Non-block：ioctl 调用线程};
+  \node[lane,right=of irqhead] (bhead) {Block：ioctl 调用线程};
+  \coordinate (fan) at ($(submit.south)!0.5!(irqhead.north)$);
+  \draw[branch] (submit.south) -- (fan);
+  \draw[flow] (fan) -| (nbhead.north);
+  \draw[flow] (fan) -- (irqhead.north);
+  \draw[flow] (fan) -| (bhead.north);
+
+  % Non-block: frees synchronously on submission.
+  \node[danger,below=of nbhead] (nbfree) {\textbf{提前清理：\code{free_sg_buf()}}\\
+    \code{dma_unmap_sg()} / unpin / kfree\\
+    未检查硬件 DMA 是否结束};
+  \node[action,below=of nbfree] (nbrelease) {\code{sgmap[channel] = NULL}\\
+    \code{clear_bit(channel, flags)}\\释放通道};
+  \node[box,below=of nbrelease] (nbreturn) {\code{return ret}\\非阻塞 ioctl 返回};
+  \node[note,below=of nbreturn] (nbpoll) {用户轮询 \code{ev_dma[channel]}\\
+    查询完成时，映射可能早已解除};
+  \draw[flow] (nbhead) -- (nbfree);
+  \draw[flow] (nbfree) -- (nbrelease);
+  \draw[flow] (nbrelease) -- (nbreturn);
+  \draw[flow] (nbreturn) -- (nbpoll);
+
+  % Hardware is independent of the returning ioctl.
+  \node[action,below=of irqhead] (fpga) {FPGA 执行 DMA\\
+    数据访问可能仍在进行};
+  \node[box,below=of fpga] (irq) {\code{dma_irq()}\\
+    读取 A1；识别 DMA 中断并应答};
+  \node[action,below=of irq] (irqevt) {\code{ev_dma[i] = 1}\\
+    \code{wake_up_interruptible()}\\
+    单通道 FPGA：原逻辑广播全部通道};
+  \node[danger,below=of nbpoll] (hazard) {\textbf{时序风险}\\
+    FPGA 若在 Unmap 后继续访问 IOVA，\\
+    IOMMU 可能报告 DMAR Fault};
+  \draw[flow] (irqhead) -- (fpga);
+  \draw[flow] (fpga) -- (irq);
+  \draw[flow] (irq) -- (irqevt);
+  \draw[exception] (nbfree.west) -- ++(-3.5mm,0) |- (hazard.west);
+
+  % Block: on success old code clears the busy bit before cleanup.
+  \node[box,below=of bhead] (bwait) {\longcode{wait_event_interruptible_timeout()}\\
+    条件：\code{ev_dma[channel] == 1}};
+  \node[action,below=of bwait] (brelease) {正常唤醒：先 \code{clear_bit()}\\
+    再执行 \code{dma_inter_proc()}};
+  \node[cleanup,below=of brelease] (bfree) {\textbf{调用线程：\code{free_sg_buf()}}\\
+    Unmap / unpin / kfree；\code{sgmap = NULL}};
+  \node[box,below=of bfree] (breturn) {\code{return ret}\\阻塞 ioctl 返回};
+  \node[danger,below=of breturn] (btimeout) {\textbf{超时 / 信号分支（旧路径）}\\
+    \code{free_sg_buf()}\\
+    \code{sgmap = NULL}；\code{clear_bit()}\\
+    返回 \code{-ETIMEDOUT} / \code{-ERESTARTSYS}};
+  \draw[flow] (bhead) -- (bwait);
+  \draw[flow] (bwait) -- (brelease);
+  \draw[flow] (brelease) -- (bfree);
+  \draw[flow] (bfree) -- (breturn);
+  \draw[exception] (bwait.east) -- ++(3.5mm,0) |- (btimeout.east);
+
+  % Dashed cross-context events: IRQ signals a waiter, not resource cleanup.
+  \draw[event] (irqevt.west) -- ++(-6mm,0) |- (nbpoll.east);
+  \draw[event] (irqevt.east) -- ++(6mm,0) |- (bwait.west);
+\end{tikzpicture}
+\end{center}
+\pagefoot{关键缺陷：}{Non-block 在 IRQ 前就可能释放映射；Block 正常路径先释放通道再清理，超时或信号路径也可能在硬件尚未停止时解除映射。软件唤醒同样可置 \code{ev_dma=1}，不能独立证明硬件完成。实线为调用流程，虚线为跨上下文事件或异常路径。}

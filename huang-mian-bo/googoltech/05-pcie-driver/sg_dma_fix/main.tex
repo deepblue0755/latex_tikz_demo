@@ -1,0 +1,90 @@
+% !TeX program = xelatex
+% Document: N150 SG DMA lifecycle, Patch 04 before/after
+% Revision: REV001 — 2026-12-22 — initial two-page comparison
+\documentclass[11pt,a4paper,landscape]{article}
+\usepackage[margin=10mm,top=9mm,bottom=9mm]{geometry}
+\usepackage{fontspec}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{ifthen}
+\setmainfont{Noto Sans CJK SC}
+\setsansfont{Noto Sans CJK SC}
+\setmonofont{DejaVu Sans Mono}
+\XeTeXlinebreaklocale "zh"
+\XeTeXlinebreakskip=0pt plus .15pt
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\providecommand{\ColorMode}{color}
+\newcommand{\DocumentRevision}{REV001}
+
+% Use one switch for all colors. In BW, all diagram fills are white
+% and all text and strokes are black (no gray fill).
+\ifthenelse{\equal{\ColorMode}{bw}}{%
+  \colorlet{Ink}{black}
+  \colorlet{Accent}{black}
+  \colorlet{Line}{black}
+  \colorlet{SubmitFill}{white}
+  \colorlet{LaneFill}{white}
+  \colorlet{Danger}{black}
+  \colorlet{DangerFill}{white}
+  \colorlet{Success}{black}
+  \colorlet{SuccessFill}{white}
+  \colorlet{NeutralFill}{white}
+}{%
+  \definecolor{Ink}{HTML}{18314A}
+  \definecolor{Accent}{HTML}{245E89}
+  \definecolor{Line}{HTML}{54697C}
+  \definecolor{SubmitFill}{HTML}{EDF4FA}
+  \definecolor{LaneFill}{HTML}{E3EDF6}
+  \definecolor{Danger}{HTML}{A52C2C}
+  \definecolor{DangerFill}{HTML}{FFF1EF}
+  \definecolor{Success}{HTML}{166B57}
+  \definecolor{SuccessFill}{HTML}{E8F6EF}
+  \definecolor{NeutralFill}{HTML}{F4F7F9}
+}
+\newcommand{\code}[1]{{\small\ttfamily\detokenize{#1}}}
+\newcommand{\longcode}[1]{{\fontsize{9}{11}\selectfont\ttfamily\detokenize{#1}}}
+\newcommand{\pageheading}[3]{%
+  {\color{Accent}\Large\bfseries #1\par}
+  \vspace{1mm}
+  {\color{Ink}\small #2\hfill #3\par}
+  \vspace{2mm}
+  {\color{Line}\hrule height .5pt}
+  \vspace{3mm}
+}
+\newcommand{\pagefoot}[2]{%
+  \vfill
+  {\color{Line}\hrule height .5pt}
+  \vspace{2mm}
+  {\small\color{Ink}\textbf{#1} #2\par}
+  \vspace{1mm}
+  {\footnotesize\color{Ink} N150 / SG DMA / 单通道 FPGA\hfill
+      \DocumentRevision\quad 2026-12-22\quad \thepage/2\par}
+}
+\tikzset{
+  every node/.style={font=\small,color=Ink,align=center},
+  box/.style={draw=Line,line width=.65pt,rounded corners=1.5mm,
+              fill=white,text width=69mm,inner xsep=2mm,
+              inner ysep=2mm,minimum height=10mm},
+  common/.style={box,fill=SubmitFill,draw=Accent,
+                 text width=245mm,minimum height=12mm},
+  lane/.style={box,fill=LaneFill,draw=Accent,
+               minimum height=8mm,font=\small\bfseries},
+  action/.style={box,fill=NeutralFill},
+  cleanup/.style={box,draw=Accent,fill=SubmitFill,line width=.95pt},
+  danger/.style={box,draw=Danger,fill=DangerFill,line width=1.05pt},
+  success/.style={box,draw=Success,fill=SuccessFill,line width=.95pt},
+  note/.style={box,dashed,draw=Line,fill=white,font=\footnotesize},
+  flow/.style={-{Stealth[length=2.4mm,width=1.65mm]},draw=Line,
+               line width=.75pt,rounded corners=1mm},
+  event/.style={flow,densely dashed,draw=Accent},
+  exception/.style={flow,densely dashed,draw=Danger},
+  branch/.style={draw=Line,line width=.75pt,rounded corners=1mm}
+}
+\begin{document}
+\input{figures/before.tex}
+\newpage
+\input{figures/after.tex}
+\end{document}

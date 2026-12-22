@@ -1,0 +1,72 @@
+\pageheading{Patch 04 之后｜SG DMA 资源释放流程}{适用：Intel N150，单通道 FPGA（\code{dma_num == 0}），Channel 0}{正常与异常路径}
+\begin{center}
+\begin{tikzpicture}[node distance=5.5mm and 12mm]
+  \node[common] (submit) {\textbf{ioctl：\code{gt_dma_managed_transfer()}}\\
+    串行占用物理通道（\code{dma_submit_mutex}、状态 IDLE）；\code{fill_sg_buf()}（pin / map / descriptor）\\
+    保存 \code{sgmap[0]}，记录 \code{dma_blocking_owner}，状态 ACTIVE，\code{ev_dma[0] = 0}，持有模块引用，再启动 FPGA};
+
+  \node[lane,below=7mm of submit] (irqhead) {FPGA / IRQ / Workqueue};
+  \node[lane,left=of irqhead] (nbhead) {Non-block：ioctl 调用线程};
+  \node[lane,right=of irqhead] (bhead) {Block：ioctl 调用线程};
+  \coordinate (fan) at ($(submit.south)!0.5!(irqhead.north)$);
+  \draw[branch] (submit.south) -- (fan);
+  \draw[flow] (fan) -| (nbhead.north);
+  \draw[flow] (fan) -- (irqhead.north);
+  \draw[flow] (fan) -| (bhead.north);
+
+  % ioctl returns without transferring ownership back to application.
+  \node[success,below=of nbhead] (nbkeep) {\textbf{保留 DMA 资源及通道状态}\\
+    不执行 \code{free_sg_buf()}；不主动置 IDLE};
+  \node[box,below=of nbkeep] (nbreturn) {释放提交 mutex；\code{return 0}\\
+    仅代表提交成功；不等待 IRQ / Worker};
+  \node[note,below=of nbreturn] (nbpoll) {通过 \code{IOCTL_ACCESS_DMA_SG_EVENT}\\
+    查询 \code{ev_dma[0]}；等待完成};
+  \node[success,below=of nbpoll] (nbdone) {\code{ev_dma[0] == 1}\\
+    映射已释放；状态 IDLE，可复用资源};
+  \draw[flow] (nbhead) -- (nbkeep);
+  \draw[flow] (nbkeep) -- (nbreturn);
+  \draw[flow] (nbreturn) -- (nbpoll);
+  \draw[flow] (nbpoll) -- (nbdone);
+
+  % Exactly one terminal interrupt transitions ACTIVE -> CLEANUP.
+  \node[action,below=of irqhead] (fpga) {FPGA 执行 DMA\\
+    映射在整个传输期间保持有效};
+  \node[box,below=of fpga] (irq) {\code{dma_irq()}：ACTIVE 且完成 IRQ\\
+    A1 bit 0；无 DMA error（bit 8）};
+  \node[action,below=of irq] (queue) {状态 CLEANUP\\
+    \code{schedule_work(&dma_cleanup_work)}};
+  \node[success,below=of queue] (worker) {\textbf{\code{gt_dma_cleanup_work()}}\\
+    \code{free_sg_buf()}：Unmap / unpin / kfree\\
+    此时才释放 DMA 映射};
+  \node[success,below=of worker] (publish) {\code{sgmap[0] = NULL}\\
+    有 blocking owner → DONE；否则 IDLE；\\
+    \code{ev_dma[0] = 1}；\code{wake_up()}\\释放模块引用};
+  \draw[flow] (irqhead) -- (fpga);
+  \draw[flow] (fpga) -- (irq);
+  \draw[flow] (irq) -- (queue);
+  \draw[flow] (queue) -- (worker);
+  \draw[flow] (worker) -- (publish);
+
+  % The blocking caller waits for the worker, not for a raw event.
+  \node[box,below=of bhead] (bwait) {\longcode{wait_event_interruptible_timeout()}\\
+    等待 DONE / FAILED / stopping};
+  \node[action,below=of bwait] (bdone) {正常完成：状态 DONE\\
+    \code{free_sg_buf()} 已由 Worker 完成};
+  \node[success,below=of bdone] (bidle) {\code{dma_blocking_owner = false}\\
+    状态 IDLE；释放提交 mutex};
+  \node[box,below=of bidle] (breturn) {\code{return 0}\\阻塞 ioctl 成功返回};
+  \node[note,below=of breturn] (btimeout) {\textbf{未确认完成的超时 / 信号}\\
+    放弃 blocking owner；返回错误\\
+    保留映射，迟到的完成 IRQ 仍负责清理};
+  \draw[flow] (bhead) -- (bwait);
+  \draw[flow] (bwait) -- (bdone);
+  \draw[flow] (bdone) -- (bidle);
+  \draw[flow] (bidle) -- (breturn);
+  \draw[exception] (bwait.east) -- ++(3.5mm,0) |- (btimeout.east);
+
+  % Same worker completion is visible to both modes.
+  \draw[event] (publish.west) -- ++(-6mm,0) |- (nbdone.east);
+  \draw[event] (publish.east) -- ++(6mm,0) |- (bwait.west);
+\end{tikzpicture}
+\end{center}
+\pagefoot{释放规则：}{仅确切完成 IRQ 才调度 Worker。定时器、重复 IRQ 不清理；DMA error 置 FAILED 并保留资源。启动前失败允许回滚未交给硬件的映射。Debug 实测写、读均为 START → IRQ → UNMAP\_BEGIN → UNMAP\_DONE（\code{dmesg(2).log}）；后者是 Unmap 完成日志，页面释放还在其后。IRQ 与非阻塞 ioctl 返回没有固定先后关系。}
